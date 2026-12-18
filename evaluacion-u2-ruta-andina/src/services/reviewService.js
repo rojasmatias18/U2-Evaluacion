@@ -5,13 +5,23 @@ const httpError = require("../utils/httpError");
 
 // POST /api/reviews: crear en MongoDB validando PostgreSQL
 const createReview = async (userId, { bookingId, rating, comment, tags } = {}) => {
-  // TODO P2.2 · 1) La reserva existe en PostgreSQL (bookingRepository.findByIdWithUser) → si no, 404 "La reserva no existe"
-  //     2) Es del usuario del token → si no, 403 "La reserva no es tuya"
-  //     3) Tiene tour → si no, 409 "La reserva no tiene tour"
-  //     4) No tiene reseña todavía (reviewRepository.findByBooking) → si ya tiene, 409 "Esta reserva ya tiene una reseña"
-  //     5) Crea la reseña: userId SALE DEL TOKEN (nunca del body), travelerName se COPIA de PostgreSQL,
-  //     tour = booking.tourId (el String de PostgreSQL vuelve a ser ObjectId)
-  throw httpError(501, "Pendiente: P2 · crear reseña");
+  const booking = await bookingRepository.findByIdWithUser(bookingId);
+  if (!booking) throw httpError(404, "La reserva no existe");
+  if (booking.userId !== userId) throw httpError(403, "La reserva no es tuya");
+  if (!booking.tourId) throw httpError(409, "La reserva no tiene tour");
+
+  const existing = await reviewRepository.findByBooking(booking.id);
+  if (existing) throw httpError(409, "Esta reserva ya tiene una reseña");
+
+  return reviewRepository.create({
+    bookingId: booking.id,
+    userId,
+    travelerName: booking.user.name,
+    tour: booking.tourId,
+    rating,
+    comment,
+    tags,
+  });
 };
 
 // GET /api/tours/:id/reviews?page=1&limit=10&sort=-createdAt
@@ -28,11 +38,25 @@ const toPositiveInt = (value, name, fallback) => {
 };
 
 const listTourReviews = async (tourId, query = {}) => {
-  // TODO P3.3 · 1) tourId con formato válido (400 "Id de tour inválido") y existente (404 "El tour no existe")
-  //     2) page y limit con toPositiveInt (por defecto 1 y 10); limit nunca mayor que MAX_LIMIT
-  //     3) sort por defecto "-createdAt"; solo SORTABLE_FIELDS (400 "Solo se puede ordenar por: createdAt, rating")
-  //     4) Página y total EN PARALELO (Promise.all) → { data, total, page, limit, pages }
-  throw httpError(501, "Pendiente: P3 · listar reseñas");
+  if (!tourRepository.isValidId(tourId)) throw httpError(400, "Id de tour inválido");
+  if (!(await tourRepository.existsById(tourId))) throw httpError(404, "El tour no existe");
+
+  const page = toPositiveInt(query.page, "page", 1);
+  const limit = Math.min(toPositiveInt(query.limit, "limit", DEFAULT_LIMIT), MAX_LIMIT);
+  const sort = query.sort ?? "-createdAt";
+  const descending = typeof sort === "string" && sort.startsWith("-");
+  const sortField = descending ? sort.slice(1) : sort;
+  if (!SORTABLE_FIELDS.includes(sortField)) {
+    throw httpError(400, "Solo se puede ordenar por: createdAt, rating");
+  }
+
+  const sortOrder = descending ? -1 : 1;
+  const skip = (page - 1) * limit;
+  const [data, total] = await Promise.all([
+    reviewRepository.findPageByTour(tourId, { sortField, sortOrder, skip, limit }),
+    reviewRepository.countByTour(tourId),
+  ]);
+  return { data, total, page, limit, pages: Math.ceil(total / limit) };
 };
 
 module.exports = { createReview, listTourReviews };
