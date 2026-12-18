@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const reviewSchema = new mongoose.Schema(
   {
     // TODO P1.1 · bookingId: Number, obligatorio ("La reserva es obligatoria") y ÚNICO (una reseña por reserva)
+    
     bookingId: { type: Number },
     // TODO P1.2 · userId: Number obligatorio · travelerName: String obligatorio (copia del nombre desde PostgreSQL)
     userId: { type: Number },
