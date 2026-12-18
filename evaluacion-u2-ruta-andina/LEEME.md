@@ -60,3 +60,6 @@ Luego abra el **cuestionario** (30 min): preguntas técnicas sobre el código de
 - Un commit por parte, con el mensaje de la tabla. Un único commit con todo al final no permite verificar el avance.
 - No cambie `prisma/schema.prisma`, las rutas, el seed ni la colección.
 - Al terminar: `docker compose down -v` borra las bases de la evaluación.
+
+# Nota 
+- La parte del commit 3 fue subida en el commit numero 2
